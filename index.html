@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Safa 主播收入数据看板</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#F5F5F7; --card:#FFFFFF; --blue:#007AFF; --lblue:#E3F2FD;
+  --dark:#1D1D1F; --gray:#86868B; --border:#D2D2D7;
+  --green:#34C759; --orange:#FF9500; --purple:#AF52DE;
+  --teal:#5AC8FA; --pink:#FF2D55; --indigo:#5856D6;
+  --yellow:#FFCC00; --mint:#00C7BE; --rfill:#FAFAFA;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.04);
+  --radius:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,'Segoe UI','Helvetica Neue',sans-serif;background:var(--bg);color:var(--dark);-webkit-font-smoothing:antialiased;min-height:100vh}
+
+/* ===== Login Screen ===== */
+#loginScreen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#E3F2FD 0%,#F5F5F7 50%,#E8F0FE 100%);padding:20px}
+.login-card{background:var(--card);border-radius:24px;padding:44px 36px;box-shadow:0 8px 32px rgba(0,0,0,.12);max-width:400px;width:100%;text-align:center;animation:loginIn .4s ease}
+@keyframes loginIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.login-logo{font-size:52px;margin-bottom:10px}
+.login-card h1{font-size:24px;font-weight:700;letter-spacing:-.5px;margin-bottom:6px}
+.login-sub{font-size:14px;color:var(--gray);margin-bottom:28px}
+.login-input{width:100%;background:var(--rfill);border:1.5px solid var(--border);border-radius:14px;padding:13px 18px;font-size:15px;outline:none;transition:all .2s;margin-bottom:14px;color:var(--dark);-webkit-appearance:none;appearance:none}
+.login-input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px var(--lblue)}
+.login-error{display:none;color:var(--pink);font-size:13px;margin:-4px 0 10px;text-align:left;padding-left:4px}
+.login-error.show{display:block}
+.login-btn{width:100%;background:var(--blue);color:#fff;border:none;border-radius:14px;padding:13px;font-size:15px;font-weight:600;cursor:pointer;transition:all .2s;margin-top:4px;letter-spacing:4px}
+.login-btn:hover{background:#0066d6}
+.login-btn:active{transform:scale(.98)}
+.login-foot{font-size:11px;color:var(--gray);margin-top:22px;line-height:1.5}
+.login-card.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+
+/* ===== Upload Screen ===== */
+#uploadScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.upload-card{background:var(--card);border-radius:24px;padding:48px 40px;text-align:center;box-shadow:var(--shadow);max-width:560px;width:100%}
+.upload-card h1{font-size:28px;font-weight:700;margin-bottom:8px;letter-spacing:-.5px}
+.upload-card .sub{color:var(--gray);font-size:15px;margin-bottom:32px;line-height:1.5}
+.drop-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:48px 24px;cursor:pointer;transition:all .3s ease;background:var(--rfill)}
+.drop-zone:hover,.drop-zone.dragover{border-color:var(--blue);background:var(--lblue)}
+.drop-zone .icon{font-size:48px;margin-bottom:12px}
+.drop-zone .text{font-size:16px;font-weight:600;color:var(--dark)}
+.drop-zone .hint{font-size:13px;color:var(--gray);margin-top:4px}
+.upload-info{margin-top:16px;font-size:13px;color:var(--gray)}
+.spinner{width:24px;height:24px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:20px auto;display:none}
+.spinner.show{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== Dashboard Screen ===== */
+#dashboardScreen{display:none;padding:0}
+.top-nav{background:var(--card);padding:12px 20px;display:flex;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.06);position:sticky;top:0;z-index:100}
+.top-nav .nav-left{display:flex;align-items:center;gap:12px}
+.top-nav .logo{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.top-nav .nav-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.nav-btn{background:var(--rfill);border:none;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:500;color:var(--gray);cursor:pointer;transition:all .2s}
+.nav-btn:hover{background:var(--lblue);color:var(--blue)}
+.nav-btn.active{background:var(--blue);color:#fff}
+
+/* Tab Bar */
+.tab-bar{display:flex;gap:4px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--border)}
+.tab-btn{flex:1;background:transparent;border:none;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:600;color:var(--gray);cursor:pointer;transition:all .2s}
+.tab-btn:hover{background:var(--rfill)}
+.tab-btn.active{background:var(--blue);color:#fff}
+
+/* Content */
+.content{padding:16px 20px;max-width:1400px;margin:0 auto}
+
+/* Filter Row */
+.filter-row{display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.filter-select{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500;color:var(--dark);cursor:pointer;outline:none;box-shadow:var(--shadow);appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2386868B'%3E%3Cpath d='M6 8L2 4h8z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.filter-select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--lblue)}
+.filter-date{background-image:none;padding-right:12px;min-width:150px}
+.hier-filter-bar{padding:12px 20px;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.summary-card.teal .value{color:var(--teal)}
+.level-badge{white-space:nowrap}
+
+/* Summary Cards */
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.summary-card{background:var(--card);border-radius:var(--radius);padding:16px 20px;box-shadow:var(--shadow)}
+.summary-card .label{font-size:13px;color:var(--gray);margin-bottom:4px;font-weight:500}
+.summary-card .value{font-size:22px;font-weight:700;letter-spacing:-.5px}
+.summary-card.blue .value{color:var(--blue)}
+.summary-card.green .value{color:var(--green)}
+.summary-card.orange .value{color:var(--orange)}
+.summary-card.purple .value{color:var(--purple)}
+
+/* Table */
+.table-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:20px}
+.table-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.table-header h3{font-size:16px;font-weight:700}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--rfill);padding:10px 14px;text-align:left;font-weight:600;color:var(--gray);white-space:nowrap;border-bottom:1px solid var(--border);position:sticky;top:0}
+thead th:first-child{padding-left:20px}
+thead th:last-child{padding-right:20px}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody td:first-child{padding-left:20px}
+tbody td:last-child{padding-right:20px}
+tbody tr:hover{background:var(--rfill)}
+tbody tr.total-row{background:var(--lblue);font-weight:700}
+tbody tr.total-row td{color:var(--blue)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pct{text-align:center;color:var(--gray)}
+.rank-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:11px;font-weight:700;color:#fff}
+.bar-cell{position:relative;min-width:100px}
+.bar-bg{width:100%;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;transition:width .3s ease}
+
+/* Growth badge */
+.growth-badge{display:inline-flex;align-items:center;gap:2px;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:600}
+.growth-up{background:rgba(52,199,89,.12);color:var(--green)}
+.growth-down{background:rgba(255,45,85,.12);color:var(--pink)}
+.growth-flat{background:var(--rfill);color:var(--gray)}
+.mgr-id{font-size:11px;color:var(--gray);font-weight:400;margin-top:2px}
+
+/* Hierarchy tree */
+.hierarchy-table td{vertical-align:middle}
+.expand-btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;border:none;background:var(--lblue);color:var(--blue);font-size:14px;transition:all .15s}
+.expand-btn:hover{background:var(--blue);color:#fff}
+.expand-btn.expanded{background:var(--blue);color:#fff}
+.expand-spacer{display:inline-block;width:22px}
+.tree-toggle{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tree-toggle:hover{opacity:.8}
+.tree-indent{display:inline-block;transition:width .2s}
+.level-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600;color:#fff;margin-right:6px}
+.level-1{background:var(--blue)}
+.level-2{background:var(--purple)}
+.level-3{background:var(--orange)}
+.level-4{background:var(--teal)}
+.level-5{background:var(--gray)}
+.mgr-cell{display:flex;flex-direction:column}
+.hierarchy-loading{text-align:center;padding:40px;color:var(--gray);font-size:14px}
+
+/* Charts */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.chart-card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.chart-card h3{font-size:14px;font-weight:700;margin-bottom:12px;color:var(--dark)}
+.chart-card canvas{max-height:300px}
+.full-chart{grid-column:1/-1}
+
+/* Analysis */
+.analysis-section{background:var(--card);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:20px}
+.analysis-section h3{font-size:16px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.analysis-section .emoji{font-size:20px}
+.insight-card{background:var(--rfill);border-radius:12px;padding:14px 16px;margin-bottom:10px;border-left:4px solid var(--blue)}
+.insight-card.green{border-left-color:var(--green)}
+.insight-card.orange{border-left-color:var(--orange)}
+.insight-card.purple{border-left-color:var(--purple)}
+.insight-card .title{font-size:14px;font-weight:600;margin-bottom:4px}
+.insight-card .desc{font-size:13px;color:var(--gray);line-height:1.5}
+.action-list{list-style:none;padding:0}
+.action-list li{padding:8px 0 8px 28px;position:relative;font-size:13px;color:var(--dark);line-height:1.5}
+.action-list li::before{content:'';position:absolute;left:0;top:12px;width:8px;height:8px;border-radius:50%;background:var(--green)}
+.action-list li strong{color:var(--blue)}
+
+/* Responsive */
+@media(max-width:768px){
+  .charts-grid{grid-template-columns:1fr}
+  .content{padding:12px}
+  .summary-grid{grid-template-columns:repeat(2,1fr)}
+  .top-nav .logo{font-size:16px}
+  table{font-size:12px}
+  thead th,tbody td{padding:8px 10px}
+}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--gray)}
+</style>
+</head>
+<body>
+
+<!-- ===== Login Screen ===== -->
+<div id="loginScreen">
+  <div class="login-card" id="loginCard">
+    <div class="login-logo">📊</div>
+    <h1>Safa 主播收入看板</h1>
+    <p class="login-sub">本看板为授权访问，请登录后继续</p>
+    <div class="login-form">
+      <input type="text" id="loginUser" class="login-input" placeholder="账号" autocomplete="username" maxlength="32" spellcheck="false">
+      <input type="password" id="loginPass" class="login-input" placeholder="密码" autocomplete="current-password" maxlength="32">
+      <div class="login-error" id="loginError">账号或密码不正确，请重试</div>
+      <button class="login-btn" id="loginBtn" onclick="doLogin()">登 录</button>
+    </div>
+    <p class="login-foot">仅限授权人员访问 · 数据全程在本地浏览器处理，不会上传服务器</p>
+  </div>
+</div>
+
+<!-- ===== Upload Screen ===== -->
+<div id="uploadScreen">
+  <div class="upload-card">
+    <h1>📊 Safa 主播收入看板</h1>
+    <p class="sub">上传 Excel 数据文件，系统自动生成可视化看板、层级钻取与数据分析</p>
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <div class="icon">📁</div>
+      <div class="text">点击或拖拽 Excel 文件到此处</div>
+      <div class="hint">支持 .xlsx / .xls 格式</div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+    <div class="spinner" id="spinner"></div>
+    <div class="upload-info" id="uploadInfo"></div>
+  </div>
+</div>
+
+<!-- ===== Dashboard Screen ===== -->
+<div id="dashboardScreen">
+  <!-- Top Nav -->
+  <div class="top-nav">
+    <div class="nav-left">
+      <span class="logo">📊 Safa 收入看板</span>
+    </div>
+    <div class="nav-right">
+      <button class="nav-btn" id="navOverview" onclick="showSection('overview')">概览</button>
+      <button class="nav-btn" id="navDashboard" onclick="showSection('dashboard')">看板</button>
+      <button class="nav-btn" id="navAnalysis" onclick="showSection('analysis')">分析</button>
+      <button class="nav-btn" onclick="resetApp()">重新上传</button>
+      <button class="nav-btn" onclick="doLogout()" title="退出并锁定看板">🔒 退出登录</button>
+    </div>
+  </div>
+
+  <!-- ===== Overview Section ===== -->
+  <div id="sectionOverview" style="display:none">
+    <div class="content">
+      <!-- Time Filter -->
+      <div class="analysis-section">
+        <h3><span class="emoji">📅</span> 时间范围</h3>
+        <div class="filter-row" style="margin-bottom:0">
+          <select class="filter-select" id="ovPreset" onchange="onOverviewPresetChange()">
+            <option value="all">全部时间</option>
+            <option value="7">最近 7 天</option>
+            <option value="30">最近 30 天</option>
+            <option value="thisweek">本周</option>
+            <option value="thismonth">本月</option>
+            <option value="custom">自定义范围</option>
+          </select>
+          <input type="date" id="ovStart" class="filter-select filter-date" onchange="onOverviewDateChange()">
+          <span style="font-size:13px;color:var(--gray)">至</span>
+          <input type="date" id="ovEnd" class="filter-select filter-date" onchange="onOverviewDateChange()">
+          <span style="font-size:13px;color:var(--gray)" id="ovRangeLabel"></span>
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="summary-grid" id="ovSummary"></div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card full-chart"><h3>日度美金收入趋势</h3><canvas id="ovTrend"></canvas></div>
+        <div class="chart-card full-chart"><h3>管理团队美金对比 Top 15</h3><canvas id="ovBar"></canvas></div>
+        <div class="chart-card"><h3>区域收入分布</h3><canvas id="ovPie"></canvas></div>
+        <div class="chart-card"><h3>日度活跃主播数</h3><canvas id="ovHostsTrend"></canvas></div>
+      </div>
+
+      <!-- Manager Ranking -->
+      <div class="table-card">
+        <div class="table-header"><h3 id="ovRankTitle">🏆 管理团队排名</h3></div>
+        <div class="table-wrap">
+          <table id="ovRankTable">
+            <thead>
+              <tr>
+                <th>#</th><th>管理团队 / 账号</th><th class="num">主播数</th>
+                <th class="num">美金($)</th><th class="num">人均$</th>
+                <th class="num">环比(对比上期)</th><th class="pct">占比</th><th>可视化</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Region Distribution -->
+      <div class="table-card">
+        <div class="table-header"><h3>🌍 区域分布 Top 15</h3></div>
+        <div class="table-wrap">
+          <table id="ovRegionTable">
+            <thead>
+              <tr><th>#</th><th>区域</th><th class="num">美金($)</th><th class="num">记录数</th><th class="num">占比</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Insights -->
+      <div class="analysis-section">
+        <h3><span class="emoji">💡</span> 期间数据洞察</h3>
+        <div id="ovInsights"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Dashboard Section ===== -->
+  <div id="sectionDashboard">
+    <!-- Tab Bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('daily')">每日数据</button>
+      <button class="tab-btn" onclick="switchTab('weekly')">每周数据</button>
+      <button class="tab-btn" onclick="switchTab('monthly')">每月数据</button>
+      <button class="tab-btn" onclick="switchTab('hierarchy')">层级钻取</button>
+    </div>
+
+    <div class="content">
+      <!-- Filter Row (hidden for hierarchy tab) -->
+      <div class="filter-row" id="filterRow">
+        <select class="filter-select" id="filterSelect" onchange="onFilterChange()"></select>
+        <span style="font-size:13px;color:var(--gray)" id="filterLabel"></span>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="summary-grid" id="summaryGrid"></div>
+
+      <!-- Pivot Table (for daily/weekly/monthly) -->
+      <div class="table-card" id="pivotCard">
+        <div class="table-header">
+          <h3 id="tableTitle">管理团队数据透视表</h3>
+        </div>
+        <div class="table-wrap">
+          <table id="pivotTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Hierarchy Tree Table (for hierarchy tab) -->
+      <div class="table-card" id="hierarchyCard" style="display:none">
+        <div class="table-header">
+          <h3>🏗️ 组织层级钻取 — Manager → SuperAdmin → Admin → Agency → Host</h3>
+        </div>
+        <div class="hier-filter-bar">
+          <select class="filter-select" id="hierPreset" onchange="onHierarchyPresetChange()">
+            <option value="all">全部时间</option>
+            <option value="7">最近 7 天</option>
+            <option value="30">最近 30 天</option>
+            <option value="thisweek">本周</option>
+            <option value="thismonth">本月</option>
+            <option value="custom">自定义范围</option>
+          </select>
+          <input type="date" id="hierStart" class="filter-select filter-date" onchange="onHierarchyDateChange()">
+          <span style="font-size:13px;color:var(--gray)">至</span>
+          <input type="date" id="hierEnd" class="filter-select filter-date" onchange="onHierarchyDateChange()">
+          <span id="hierFilterLabel" style="font-size:13px;color:var(--gray)"></span>
+          <span id="hierSummary" style="font-size:13px;margin-left:auto;color:var(--dark)"></span>
+        </div>
+        <div class="table-wrap">
+          <table id="hierarchyTable" class="hierarchy-table">
+            <thead>
+              <tr>
+                <th>层级</th>
+                <th>名称 / 账号</th>
+                <th class="num">主播数</th>
+                <th class="num">记录数</th>
+                <th class="num">收入(本币)</th>
+                <th class="num">美金($)</th>
+                <th class="num">人均$</th>
+                <th class="pct">占总比</th>
+              </tr>
+            </thead>
+            <tbody id="hierarchyBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid" id="chartsArea">
+        <div class="chart-card full-chart">
+          <h3>管理团队收入对比（美金）</h3>
+          <canvas id="chartBar"></canvas>
+        </div>
+        <div class="chart-card full-chart" id="trendChartCard">
+          <h3 id="trendChartTitle">趋势图</h3>
+          <canvas id="chartTrend"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>区域分布 Top 15</h3>
+          <canvas id="chartPie"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>管理团队主播数分布</h3>
+          <canvas id="chartHost"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Analysis Section ===== -->
+  <div id="sectionAnalysis" style="display:none">
+    <div class="content">
+      <!-- Overview -->
+      <div class="analysis-section">
+        <h3><span class="emoji">📈</span> 数据总览</h3>
+        <div class="summary-grid" id="analysisSummary"></div>
+      </div>
+
+      <!-- Hierarchy Overview -->
+      <div class="analysis-section">
+        <h3><span class="emoji">🏗️</span> 组织层级概览</h3>
+        <div class="summary-grid" id="hierarchySummary"></div>
+      </div>
+
+      <!-- Manager Ranking -->
+      <div class="table-card">
+        <div class="table-header"><h3>🏆 管理团队排名（含环比增长）</h3></div>
+        <div class="table-wrap">
+          <table id="rankingTable">
+            <thead>
+              <tr>
+                <th>排名</th><th>管理团队</th><th>账号</th>
+                <th class="num">主播数</th>
+                <th class="num">总美金</th><th class="num">日均美金</th>
+                <th class="num">日环比</th><th class="num">周环比</th><th class="num">月环比</th>
+                <th class="pct">占比</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Trend Chart -->
+      <div class="chart-card" style="margin-bottom:20px">
+        <h3>周度美金收入趋势</h3>
+        <canvas id="chartWeeklyTrend"></canvas>
+      </div>
+
+      <!-- Region Distribution -->
+      <div class="table-card" style="margin-bottom:20px">
+        <div class="table-header"><h3>🌍 区域分布 Top 20</h3></div>
+        <div class="table-wrap">
+          <table id="regionTable">
+            <thead>
+              <tr><th>#</th><th>区域</th><th class="num">总美金</th><th class="num">记录数</th><th class="num">占比</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Insights & Suggestions -->
+      <div class="analysis-section">
+        <h3><span class="emoji">💡</span> 数据洞察与优化建议</h3>
+        <div id="insightsContainer"></div>
+      </div>
+
+      <div class="analysis-section">
+        <h3><span class="emoji">🚀</span> 下一步行动清单</h3>
+        <ul class="action-list" id="actionList"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Global State =====
+let RAW_DATA = [];
+let COL_MAP = {};
+let managers = [], managerIds = [], dates = [], weeks = [], months = [], regions = [];
+let weekRanges = {}, monthRanges = {};
+let currentTab = 'daily';
+
+// ===== Access Control (Login) =====
+(function(){
+  // 凭据以字符编码数组形式存储，避免源码中出现明文
+  var _K = { u:[103,103,104,121], p:[103,103,104,121] };
+  function _d(a){ return a.map(function(c){ return String.fromCharCode(c); }).join(''); }
+  var _U = _d(_K.u), _P = _d(_K.p);
+  var SS_KEY = 'safa_auth_ok';
+
+  window.doLogin = function(){
+    var u = (document.getElementById('loginUser').value || '').trim();
+    var p = document.getElementById('loginPass').value || '';
+    var err = document.getElementById('loginError');
+    if(u === _U && p === _P){
+      try{ sessionStorage.setItem(SS_KEY, '1'); }catch(e){}
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('loginUser').value = '';
+      document.getElementById('loginPass').value = '';
+      err.classList.remove('show');
+    } else {
+      err.classList.add('show');
+      var card = document.getElementById('loginCard');
+      card.classList.remove('shake');
+      void card.offsetWidth; // restart animation
+      card.classList.add('shake');
+      document.getElementById('loginPass').value = '';
+      document.getElementById('loginPass').focus();
+    }
+  };
+
+  window.doLogout = function(){
+    try{ sessionStorage.removeItem(SS_KEY); }catch(e){}
+    // 清空内存中的数据，回到登录态
+    try{
+      if(typeof RAW_DATA !== 'undefined' && RAW_DATA.length > 0){
+        if(typeof destroyCharts === 'function') destroyCharts();
+        if(typeof destroyOvCharts === 'function') destroyOvCharts();
+        RAW_DATA = []; managers = []; dates = []; weeks = []; months = []; regions = [];
+        charts = {}; mgrPeriodUSD = {}; hierarchyData = null; hierTree = null;
+        dailyUSDMap = {}; dailyHostMap = {};
+      }
+      document.getElementById('uploadScreen').style.display = 'flex';
+      document.getElementById('dashboardScreen').style.display = 'none';
+      document.getElementById('fileInput').value = '';
+      if(typeof uploadInfo !== 'undefined') uploadInfo.textContent = '';
+    }catch(e){}
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('loginUser').value = '';
+    document.getElementById('loginPass').value = '';
+    document.getElementById('loginError').classList.remove('show');
+    document.getElementById('loginUser').focus();
+  };
+
+  // 回车提交
+  ['loginUser','loginPass'].forEach(function(id){
+    document.getElementById(id).addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); doLogin(); }
+    });
+  });
+
+  // 本会话已登录则直接进入（关闭浏览器后需重新登录）
+  var ok = false;
+  try{ ok = sessionStorage.getItem(SS_KEY) === '1'; }catch(e){}
+  if(ok){
+    document.getElementById('loginScreen').style.display = 'none';
+  } else {
+    setTimeout(function(){ document.getElementById('loginUser').focus(); }, 100);
+  }
+})();
+let currentFilter = null;
+let charts = {};
+let allDates = [];
+let mgrPeriodUSD = {};  // {managerName: {periodKey: usd}} for growth calc
+let hierarchyData = null;
+let hierTree = null;       // hierarchy tree under current time filter
+let ovCharts = {};         // overview section charts
+let dailyUSDMap = {};      // timestamp -> total USD
+let dailyHostMap = {};     // timestamp -> Set(hostId)
+
+// ===== Column Detection =====
+function detectColumns(keys) {
+  const map = {};
+  const used = new Set();
+
+  function find(patterns, opts={}) {
+    const { exclude=[] } = opts;
+    for(const key of keys) {
+      if(used.has(key)) continue;
+      const lk = key.toLowerCase().trim();
+      for(const p of patterns) {
+        if(lk === p || (lk.includes(p) && !exclude.some(ex => lk.includes(ex)))) {
+          used.add(key);
+          return key;
+        }
+      }
+    }
+    // Fallback: try without exclude
+    for(const key of keys) {
+      if(used.has(key)) continue;
+      const lk = key.toLowerCase().trim();
+      for(const p of patterns) {
+        if(lk.includes(p)) { used.add(key); return key; }
+      }
+    }
+    return null;
+  }
+
+  // Name columns first (more specific patterns)
+  map.managerName = find(['manager name','管理者','管理团队','经理名称']);
+  map.managerId = find(['manager id'], {exclude:['name']});
+  if(!map.managerId) map.managerId = find(['manager'], {exclude:['name']});
+  map.superadminName = find(['superadmin name','superadmin_name']);
+  map.superadminId = find(['superadmin id'], {exclude:['name']});
+  if(!map.superadminId) map.superadminId = find(['superadmin'], {exclude:['name']});
+  map.bdName = find(['bd name','bd_name']);
+  map.bdId = find(['bd id'], {exclude:['name']});
+  if(!map.bdId) map.bdId = find(['bd'], {exclude:['name']});
+  map.agencyId = find(['agency id','agency']);
+  map.guildName = find(['guild name','guild','公会']);
+  map.hostId = find(['host id','hostid','主播']);
+  map.date = find(['time','date','日期','时间']);
+  map.week = find(['周期','week']);
+  map.month = find(['month','月份']);
+  map.region = find(['region','区域','地区']);
+  map.income = find(['income','收入','本币']);
+  map.usd = find(['美金','usd','美元']);
+
+  return map;
+}
+
+// ===== File Upload =====
+const fileInput = document.getElementById('fileInput');
+const dropZone = document.getElementById('dropZone');
+const spinner = document.getElementById('spinner');
+const uploadInfo = document.getElementById('uploadInfo');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => {
+  if(e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  spinner.classList.add('show');
+  uploadInfo.textContent = '正在解析文件，请稍候...';
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type:'array', cellDates:true });
+      const sheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const json = XLSX.utils.sheet_to_json(ws, { defval:'' });
+      processData(json);
+    } catch(err) {
+      spinner.classList.remove('show');
+      uploadInfo.innerHTML = '<span style="color:var(--pink)">解析失败：' + err.message + '</span>';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function processData(json) {
+  if(json.length === 0) {
+    uploadInfo.innerHTML = '<span style="color:var(--pink)">文件中没有数据</span>';
+    spinner.classList.remove('show');
+    return;
+  }
+
+  // Detect columns
+  const keys = Object.keys(json[0]);
+  COL_MAP = detectColumns(keys);
+
+  // Validate required columns
+  if(!COL_MAP.date) {
+    uploadInfo.innerHTML = '<span style="color:var(--pink)">未找到日期列，请检查文件格式</span>';
+    spinner.classList.remove('show');
+    return;
+  }
+
+  uploadInfo.textContent = '正在处理 ' + json.length + ' 条记录...';
+
+  // Normalize data
+  RAW_DATA = json.map(r => {
+    let dt = r[COL_MAP.date];
+    if(typeof dt === 'string') {
+      // 优先按"年-月-日"组件解析，避免 new Date("YYYY-MM-DD") 按 UTC 午夜解析导致时区偏移
+      const m = dt.trim().match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+      if(m) dt = new Date(+m[1], +m[2]-1, +m[3]);
+      else {
+        dt = new Date(dt);
+        if(isNaN(dt)) {
+          const parts = r[COL_MAP.date].split(/[-\/.]/);
+          if(parts.length >= 3) dt = new Date(+parts[0], +parts[1]-1, +parts[2]);
+        }
+      }
+    } else if(typeof dt === 'number' && isFinite(dt)) {
+      // Excel 日期序列号：以 1899-12-30 为纪元换算为 UTC 零点，再走下面的规范化
+      dt = new Date(Math.round((dt - 25569) * 86400000));
+    }
+    if(dt instanceof Date && !isNaN(dt)) {
+      // 修复1：SheetJS 浮点误差会把表格的 00:00:00 解析成前一天的 23:59:17（差约43秒），
+      //        导致日期整天早一天。若时间落在当日 23:56:40 之后，进位到下一天零点。
+      const secs = dt.getHours()*3600 + dt.getMinutes()*60 + dt.getSeconds();
+      if(secs >= 86000) {
+        dt = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()+1);
+      }
+      // 修复2：部分版本/时区下 SheetJS 生成 UTC 基准日期（UTC 时间部分为 00:00:00），
+      //        直接用本地字段显示会偏移一天，改用 UTC 年月日重建本地零点。
+      else if(dt.getUTCHours() === 0 && dt.getUTCMinutes() === 0 && dt.getUTCSeconds() === 0 && dt.getUTCMilliseconds() === 0) {
+        dt = new Date(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+      }
+      dt.setHours(0,0,0,0);
+    }
+
+    const usd = parseFloat(r[COL_MAP.usd] || 0) || 0;
+    const income = parseFloat(r[COL_MAP.income] || 0) || 0;
+    const mgrName = COL_MAP.managerName ? String(r[COL_MAP.managerName] || '').trim() : '';
+    const mgrId = COL_MAP.managerId ? String(r[COL_MAP.managerId] || '').trim() : '';
+    const saName = COL_MAP.superadminName ? String(r[COL_MAP.superadminName] || '').trim() : '';
+    const saId = COL_MAP.superadminId ? String(r[COL_MAP.superadminId] || '').trim() : '';
+    const bdName = COL_MAP.bdName ? String(r[COL_MAP.bdName] || '').trim() : '';
+    const bdId = COL_MAP.bdId ? String(r[COL_MAP.bdId] || '').trim() : '';
+    const agId = COL_MAP.agencyId ? String(r[COL_MAP.agencyId] || '').trim() : '';
+    const guildName = COL_MAP.guildName ? String(r[COL_MAP.guildName] || '').trim() : '';
+    const hostId = COL_MAP.hostId ? String(r[COL_MAP.hostId] || '').trim() : '';
+    const region = COL_MAP.region ? String(r[COL_MAP.region] || '未知').trim() : '未知';
+
+    const wk = COL_MAP.week ? String(r[COL_MAP.week] || '').trim() : getWeekNum(dt);
+    let mon = '';
+    if(COL_MAP.month) {
+      const mv = r[COL_MAP.month];
+      mon = String(mv).trim();
+      if(/^\d+$/.test(mon)) mon = parseInt(mon) + '月';
+    } else if(dt && !isNaN(dt)) {
+      mon = (dt.getMonth()+1) + '月';
+    }
+
+    return {
+      date:dt, managerName:mgrName || '未分配', managerId:mgrId,
+      superadminName:saName, superadminId:saId,
+      bdName:bdName, bdId:bdId,
+      agencyId:agId, guildName:guildName,
+      hostId:hostId, region:region,
+      week:wk, month:mon,
+      income:income, usd:usd
+    };
+  }).filter(r => r.date && !isNaN(r.date));
+
+  // Extract unique values
+  const mgrUsdMap = {};
+  const mgrIdMap = {};
+  RAW_DATA.forEach(r => {
+    const key = r.managerName;
+    if(!mgrUsdMap[key]) { mgrUsdMap[key] = 0; mgrIdMap[key] = r.managerId; }
+    mgrUsdMap[key] += r.usd;
+    if(!mgrIdMap[key] && r.managerId) mgrIdMap[key] = r.managerId;
+  });
+  managers = Object.keys(mgrUsdMap).sort((a,b) => mgrUsdMap[b]-mgrUsdMap[a]);
+  managerIds = managers.map(m => mgrIdMap[m]);
+
+  allDates = [...new Set(RAW_DATA.map(r => r.date.getTime()))].map(t => new Date(t)).sort((a,b) => a-b);
+  dates = allDates;
+
+  weeks = [...new Set(RAW_DATA.map(r => r.week))].filter(w => w).sort();
+  months = [...new Set(RAW_DATA.map(r => r.month))].filter(m => m).sort();
+  regions = [...new Set(RAW_DATA.map(r => r.region))].sort();
+
+  // Build week & month ranges
+  weekRanges = {};
+  weeks.forEach(w => {
+    const wd = RAW_DATA.filter(r => r.week === w);
+    if(wd.length) weekRanges[w] = { start:new Date(Math.min(...wd.map(r => r.date.getTime()))), end:new Date(Math.max(...wd.map(r => r.date.getTime()))) };
+  });
+  monthRanges = {};
+  months.forEach(m => {
+    const md = RAW_DATA.filter(r => r.month === m);
+    if(md.length) monthRanges[m] = { start:new Date(Math.min(...md.map(r => r.date.getTime()))), end:new Date(Math.max(...md.map(r => r.date.getTime()))) };
+  });
+
+  // Pre-calculate manager period USD for growth comparison
+  buildPeriodUSD();
+
+  // Build daily USD / host maps for fast overview charts
+  buildDailyMaps();
+
+  // Build hierarchy data (full dataset)
+  buildHierarchy();
+
+  spinner.classList.remove('show');
+  uploadInfo.textContent = '';
+
+  // Show dashboard
+  document.getElementById('uploadScreen').style.display = 'none';
+  document.getElementById('dashboardScreen').style.display = 'block';
+
+  initOverview();
+  initDashboard();
+  initAnalysis();
+  initHierarchyFilter();
+  showSection('overview');
+}
+
+// ===== Pre-calculate daily maps for fast overview charts =====
+function buildDailyMaps() {
+  dailyUSDMap = {};
+  dailyHostMap = {};
+  RAW_DATA.forEach(r => {
+    const t = r.date.getTime();
+    dailyUSDMap[t] = (dailyUSDMap[t] || 0) + r.usd;
+    if(r.hostId) {
+      if(!dailyHostMap[t]) dailyHostMap[t] = new Set();
+      dailyHostMap[t].add(r.hostId);
+    }
+  });
+}
+
+// ===== Pre-calculate period USD for each manager =====
+function buildPeriodUSD() {
+  mgrPeriodUSD = {};
+  // Single pass through RAW_DATA
+  RAW_DATA.forEach(r => {
+    if(!mgrPeriodUSD[r.managerName]) mgrPeriodUSD[r.managerName] = {};
+    const dKey = 'd_' + r.date.getTime();
+    const wKey = 'w_' + r.week;
+    const mKey = 'm_' + r.month;
+    if(!mgrPeriodUSD[r.managerName][dKey]) mgrPeriodUSD[r.managerName][dKey] = 0;
+    mgrPeriodUSD[r.managerName][dKey] += r.usd;
+    if(r.week) {
+      if(!mgrPeriodUSD[r.managerName][wKey]) mgrPeriodUSD[r.managerName][wKey] = 0;
+      mgrPeriodUSD[r.managerName][wKey] += r.usd;
+    }
+    if(r.month) {
+      if(!mgrPeriodUSD[r.managerName][mKey]) mgrPeriodUSD[r.managerName][mKey] = 0;
+      mgrPeriodUSD[r.managerName][mKey] += r.usd;
+    }
+  });
+}
+
+// ===== Build hierarchy tree =====
+function buildHierarchyTree(data) {
+  const tree = {}; // {managerName: {id, superadmins: {saKey: {id, bds: {bdKey: {id, agencies: {agKey: {id, hosts: []}}}}}}}}
+
+  data.forEach(r => {
+    const mKey = r.managerName;
+    if(!tree[mKey]) tree[mKey] = { id:r.managerId, usd:0, income:0, hosts:new Set(), count:0, superadmins:{} };
+    tree[mKey].usd += r.usd;
+    tree[mKey].income += r.income;
+    tree[mKey].count++;
+    if(r.hostId) tree[mKey].hosts.add(r.hostId);
+
+    // SuperAdmin level
+    if(r.superadminName || r.superadminId) {
+      const saKey = r.superadminName || r.superadminId;
+      if(!tree[mKey].superadmins[saKey]) {
+        tree[mKey].superadmins[saKey] = { id:r.superadminId, name:r.superadminName, usd:0, income:0, hosts:new Set(), count:0, bds:{} };
+      }
+      const sa = tree[mKey].superadmins[saKey];
+      sa.usd += r.usd; sa.income += r.income; sa.count++;
+      if(r.hostId) sa.hosts.add(r.hostId);
+
+      // Bd (Admin) level
+      if(r.bdName || r.bdId) {
+        const bdKey = r.bdName || r.bdId;
+        if(!sa.bds[bdKey]) {
+          sa.bds[bdKey] = { id:r.bdId, name:r.bdName, usd:0, income:0, hosts:new Set(), count:0, agencies:{} };
+        }
+        const bd = sa.bds[bdKey];
+        bd.usd += r.usd; bd.income += r.income; bd.count++;
+        if(r.hostId) bd.hosts.add(r.hostId);
+
+        // Agency level
+        if(r.agencyId) {
+          const agKey = r.agencyId;
+          if(!bd.agencies[agKey]) {
+            bd.agencies[agKey] = { id:r.agencyId, name:r.guildName, usd:0, income:0, hosts:new Set(), count:0 };
+          }
+          const ag = bd.agencies[agKey];
+          ag.usd += r.usd; ag.income += r.income; ag.count++;
+          if(r.hostId) ag.hosts.add(r.hostId);
+        }
+      }
+    } else if(r.agencyId) {
+      // No SuperAdmin but has Agency - create a "直属" SuperAdmin
+      const saKey = '直属';
+      if(!tree[mKey].superadmins[saKey]) {
+        tree[mKey].superadmins[saKey] = { id:'', name:'直属', usd:0, income:0, hosts:new Set(), count:0, bds:{} };
+      }
+      const sa = tree[mKey].superadmins[saKey];
+      sa.usd += r.usd; sa.income += r.income; sa.count++;
+      if(r.hostId) sa.hosts.add(r.hostId);
+
+      const bdKey = '直属';
+      if(!sa.bds[bdKey]) {
+        sa.bds[bdKey] = { id:'', name:'直属', usd:0, income:0, hosts:new Set(), count:0, agencies:{} };
+      }
+      const bd = sa.bds[bdKey];
+      bd.usd += r.usd; bd.income += r.income; bd.count++;
+      if(r.hostId) bd.hosts.add(r.hostId);
+
+      const agKey = r.agencyId;
+      if(!bd.agencies[agKey]) {
+        bd.agencies[agKey] = { id:r.agencyId, name:r.guildName, usd:0, income:0, hosts:new Set(), count:0 };
+      }
+      const ag = bd.agencies[agKey];
+      ag.usd += r.usd; ag.income += r.income; ag.count++;
+      if(r.hostId) ag.hosts.add(r.hostId);
+    }
+  });
+
+  return tree;
+}
+
+function buildHierarchy() {
+  hierarchyData = buildHierarchyTree(RAW_DATA);
+}
+
+// ===== Utility =====
+function getWeekNum(dt) {
+  if(!dt || isNaN(dt)) return '';
+  const d = new Date(dt);
+  d.setHours(0,0,0,0);
+  const thursday = new Date(d);
+  thursday.setDate(d.getDate() - (d.getDay() + 6) % 7 + 3);
+  const firstThursday = new Date(thursday.getFullYear(), 0, 4);
+  firstThursday.setDate(firstThursday.getDate() - (firstThursday.getDay() + 6) % 7 + 3);
+  const week = 1 + Math.round((thursday - firstThursday) / (7 * 24 * 60 * 60 * 1000));
+  return '第'+week+'周';
+}
+
+function fmtDate(d) {
+  if(!d) return '';
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function fmtUSD(v) { return '$' + (v||0).toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:2}); }
+function fmtNum(v) { return (v||0).toLocaleString('en-US'); }
+function fmtPct(v) { return (v*100).toFixed(1)+'%'; }
+
+function growthBadge(current, previous) {
+  if(previous === undefined || previous === null || previous === 0) {
+    if(current > 0) return '<span class="growth-badge growth-up">新增</span>';
+    return '<span class="growth-badge growth-flat">—</span>';
+  }
+  const rate = ((current / previous - 1) * 100);
+  const cls = rate > 0.5 ? 'growth-up' : (rate < -0.5 ? 'growth-down' : 'growth-flat');
+  const arrow = rate > 0.5 ? '↑' : (rate < -0.5 ? '↓' : '→');
+  return `<span class="growth-badge ${cls}">${arrow} ${rate>0?'+':''}${rate.toFixed(1)}%</span>`;
+}
+
+// ===== Get previous period key =====
+function getPreviousPeriodKey(tab, currentKey) {
+  if(tab === 'daily') {
+    const idx = dates.findIndex(d => 'd_' + d.getTime() === currentKey);
+    if(idx > 0) return 'd_' + dates[idx-1].getTime();
+  } else if(tab === 'weekly') {
+    const idx = weeks.findIndex(w => 'w_' + w === currentKey);
+    if(idx > 0) return 'w_' + weeks[idx-1];
+  } else if(tab === 'monthly') {
+    const idx = months.findIndex(m => 'm_' + m === currentKey);
+    if(idx > 0) return 'm_' + months[idx-1];
+  }
+  return null;
+}
+
+// ===== Dashboard Init =====
+function initDashboard() {
+  switchTab('daily');
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabMap = {'daily':0, 'weekly':1, 'monthly':2, 'hierarchy':3};
+  tabBtns.forEach((b,i) => b.classList.toggle('active', i === tabMap[tab]));
+
+  const isHierarchy = tab === 'hierarchy';
+  document.getElementById('filterRow').style.display = isHierarchy ? 'none' : 'flex';
+  document.getElementById('pivotCard').style.display = isHierarchy ? 'none' : 'block';
+  document.getElementById('hierarchyCard').style.display = isHierarchy ? 'block' : 'none';
+  document.getElementById('chartsArea').style.display = isHierarchy ? 'none' : 'block';
+
+  if(isHierarchy) {
+    renderHierarchy();
+    return;
+  }
+
+  const sel = document.getElementById('filterSelect');
+  sel.innerHTML = '';
+  let items, label;
+
+  if(tab === 'daily') {
+    items = dates.map(d => ({ value:d.getTime(), text:fmtDate(d) }));
+    label = '选择日期';
+    currentFilter = dates[dates.length-1];
+  } else if(tab === 'weekly') {
+    items = weeks.map(w => ({ value:w, text:w + (weekRanges[w] ? ' ('+fmtDate(weekRanges[w].start)+' ~ '+fmtDate(weekRanges[w].end)+')' : '') }));
+    label = '选择周';
+    currentFilter = weeks[weeks.length-1];
+  } else {
+    items = months.map(m => ({ value:m, text:m + (monthRanges[m] ? ' ('+fmtDate(monthRanges[m].start)+' ~ '+fmtDate(monthRanges[m].end)+')' : '') }));
+    label = '选择月';
+    currentFilter = months[months.length-1];
+  }
+
+  document.getElementById('filterLabel').textContent = label;
+
+  items.forEach(it => {
+    const opt = document.createElement('option');
+    opt.value = it.value;
+    opt.textContent = it.text;
+    if((tab==='daily' && it.value == currentFilter.getTime()) || (tab!=='daily' && it.value == currentFilter)) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  document.getElementById('trendChartCard').style.display = 'block';
+  document.getElementById('trendChartTitle').textContent = tab==='daily' ? '日度美金趋势（近30天）+ 环比' : (tab==='weekly' ? '周度美金趋势 + 环比' : '月度美金趋势 + 环比');
+
+  updateDashboard();
+}
+
+function onFilterChange() {
+  const sel = document.getElementById('filterSelect');
+  const val = sel.value;
+  if(currentTab === 'daily') currentFilter = new Date(parseInt(val));
+  else currentFilter = val;
+  updateDashboard();
+}
+
+function getCurrentPeriodKey() {
+  if(currentTab === 'daily') return 'd_' + currentFilter.getTime();
+  if(currentTab === 'weekly') return 'w_' + currentFilter;
+  return 'm_' + currentFilter;
+}
+
+function getFilteredData() {
+  if(currentTab === 'daily') return RAW_DATA.filter(r => r.date.getTime() === currentFilter.getTime());
+  if(currentTab === 'weekly') return RAW_DATA.filter(r => r.week === currentFilter);
+  return RAW_DATA.filter(r => r.month === currentFilter);
+}
+
+function updateDashboard() {
+  const data = getFilteredData();
+  const totalUSD = data.reduce((s,r) => s+r.usd, 0);
+  const totalHosts = new Set(data.map(r => r.hostId).filter(h => h)).size;
+  const totalRecords = data.length;
+  const avgUSD = totalHosts > 0 ? totalUSD/totalHosts : 0;
+  const periodKey = getCurrentPeriodKey();
+  const prevKey = getPreviousPeriodKey(currentTab, periodKey);
+
+  // Summary cards with overall growth
+  let totalPrevUSD = 0;
+  if(prevKey) {
+    const prevPrefix = prevKey[0];
+    const prevData = RAW_DATA.filter(r => {
+      if(prevPrefix === 'd') return r.date.getTime() === parseInt(prevKey.substring(2));
+      if(prevPrefix === 'w') return r.week === prevKey.substring(2);
+      return r.month === prevKey.substring(2);
+    });
+    totalPrevUSD = prevData.reduce((s,r) => s+r.usd, 0);
+  }
+
+  const grid = document.getElementById('summaryGrid');
+  grid.innerHTML = `
+    <div class="summary-card blue"><div class="label">总美金 ${growthBadge(totalUSD, totalPrevUSD)}</div><div class="value">${fmtUSD(totalUSD)}</div></div>
+    <div class="summary-card green"><div class="label">活跃主播</div><div class="value">${fmtNum(totalHosts)}</div></div>
+    <div class="summary-card orange"><div class="label">记录数</div><div class="value">${fmtNum(totalRecords)}</div></div>
+    <div class="summary-card purple"><div class="label">人均美金</div><div class="value">${fmtUSD(avgUSD)}</div></div>
+  `;
+
+  // Pivot table by manager
+  const mgrStats = {};
+  data.forEach(r => {
+    if(!mgrStats[r.managerName]) mgrStats[r.managerName] = { id:r.managerId, hosts:new Set(), income:0, usd:0, count:0 };
+    if(r.hostId) mgrStats[r.managerName].hosts.add(r.hostId);
+    mgrStats[r.managerName].income += r.income;
+    mgrStats[r.managerName].usd += r.usd;
+    mgrStats[r.managerName].count++;
+  });
+
+  const sortedMgrs = managers.filter(m => mgrStats[m]).sort((a,b) => mgrStats[b].usd - mgrStats[a].usd);
+  const maxUSD = sortedMgrs.length > 0 ? mgrStats[sortedMgrs[0]].usd : 1;
+
+  const colors = ['#007AFF','#34C759','#FF9500','#AF52DE','#5AC8FA','#FF2D55','#5856D6','#FFCC00','#00C7BE','#FF6482'];
+  const thead = document.querySelector('#pivotTable thead');
+  const tbody = document.querySelector('#pivotTable tbody');
+  thead.innerHTML = `<tr>
+    <th>#</th><th>管理团队 / 账号</th><th class="num">主播数</th>
+    <th class="num">收入(本币)</th><th class="num">美金($)</th>
+    <th class="num">人均$</th><th class="num">环比增长</th><th class="pct">占比</th><th>可视化</th>
+  </tr>`;
+
+  let html = '';
+  sortedMgrs.forEach((m, i) => {
+    const s = mgrStats[m];
+    const pct = totalUSD > 0 ? (s.usd/totalUSD) : 0;
+    const barW = maxUSD > 0 ? (s.usd/maxUSD*100) : 0;
+    const color = colors[i % colors.length];
+
+    // Get previous period USD for this manager
+    let prevUSD = null;
+    if(prevKey && mgrPeriodUSD[m] && mgrPeriodUSD[m][prevKey] !== undefined) {
+      prevUSD = mgrPeriodUSD[m][prevKey];
+    }
+
+    html += `<tr>
+      <td><span class="rank-badge" style="background:${color}">${i+1}</span></td>
+      <td><div class="mgr-cell"><span style="font-weight:600">${m}</span><span class="mgr-id">ID: ${s.id || '—'}</span></div></td>
+      <td class="num">${fmtNum(s.hosts.size)}</td>
+      <td class="num">${fmtNum(Math.round(s.income))}</td>
+      <td class="num" style="font-weight:700;color:${color}">${fmtUSD(s.usd)}</td>
+      <td class="num">${fmtUSD(s.hosts.size>0 ? s.usd/s.hosts.size : 0)}</td>
+      <td class="num">${growthBadge(s.usd, prevUSD)}</td>
+      <td class="pct">${fmtPct(pct)}</td>
+      <td class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:${barW}%;background:${color}"></div></div></td>
+    </tr>`;
+  });
+
+  // Total row
+  html += `<tr class="total-row">
+    <td></td><td>合计</td>
+    <td class="num">${fmtNum(totalHosts)}</td>
+    <td class="num">${fmtNum(Math.round(data.reduce((s,r)=>s+r.income,0)))}</td>
+    <td class="num">${fmtUSD(totalUSD)}</td>
+    <td class="num">${fmtUSD(avgUSD)}</td>
+    <td class="num">${growthBadge(totalUSD, totalPrevUSD)}</td>
+    <td class="pct">100%</td><td></td>
+  </tr>`;
+
+  tbody.innerHTML = html;
+  const periodLabel = currentTab==='daily' ? fmtDate(currentFilter) : (currentTab==='weekly' ? currentFilter : currentFilter);
+  document.getElementById('tableTitle').textContent = `管理团队数据透视表 — ${periodLabel}`;
+
+  updateCharts(data, sortedMgrs, mgrStats, totalUSD);
+  updateTrendChart();
+}
+
+function getFilterLabel() {
+  if(currentTab === 'daily') return fmtDate(currentFilter);
+  return currentFilter;
+}
+
+// ===== Hierarchy Rendering =====
+function renderHierarchy() {
+  const tbody = document.getElementById('hierarchyBody');
+  const tree = hierTree || hierarchyData;
+  if(!tree) return;
+  const mgrList = Object.keys(tree).sort((a,b) => tree[b].usd - tree[a].usd);
+  const totalUSD = mgrList.reduce((s,m) => s + tree[m].usd, 0);
+  let html = '';
+
+  mgrList.forEach((m, i) => {
+    const mgr = tree[m];
+    const color = ['#007AFF','#34C759','#FF9500','#AF52DE','#5AC8FA','#FF2D55','#5856D6','#FFCC00','#00C7BE','#FF6482'][i%10];
+    const pct = totalUSD > 0 ? mgr.usd/totalUSD : 0;
+    const saKeys = Object.keys(mgr.superadmins).sort((a,b) => mgr.superadmins[b].usd - mgr.superadmins[a].usd);
+
+    // Manager row (level 1) - use data-mgr-idx for identification
+    html += `<tr data-level="1" data-mgr-idx="${i}" style="background:#fff">
+      <td><span class="level-badge level-1">Manager</span></td>
+      <td>
+        <div class="tree-toggle" onclick="toggleHierarchy(this,1,${i})">
+          ${saKeys.length > 0 ? '<button class="expand-btn">▶</button>' : '<span class="expand-spacer"></span>'}
+          <div class="mgr-cell">
+            <span style="font-weight:700;font-size:14px;color:${color}">${escapeHtml(m)}</span>
+            <span class="mgr-id">ID: ${escapeHtml(mgr.id || '—')}</span>
+          </div>
+        </div>
+      </td>
+      <td class="num">${fmtNum(mgr.hosts.size)}</td>
+      <td class="num">${fmtNum(mgr.count)}</td>
+      <td class="num">${fmtNum(Math.round(mgr.income))}</td>
+      <td class="num" style="font-weight:700;color:${color}">${fmtUSD(mgr.usd)}</td>
+      <td class="num">${fmtUSD(mgr.hosts.size>0 ? mgr.usd/mgr.hosts.size : 0)}</td>
+      <td class="pct">${fmtPct(pct)}</td>
+    </tr>`;
+
+    // SuperAdmin rows (level 2)
+    saKeys.forEach((saKey, j) => {
+      const sa = mgr.superadmins[saKey];
+      const saPct = mgr.usd > 0 ? sa.usd/mgr.usd : 0;
+      const bdKeys = Object.keys(sa.bds).sort((a,b) => sa.bds[b].usd - sa.bds[a].usd);
+
+      html += `<tr data-level="2" data-mgr-idx="${i}" data-sa-idx="${j}" style="display:none;background:var(--rfill)">
+        <td><span class="level-badge level-2">SuperAdmin</span></td>
+        <td style="padding-left:28px">
+          <div class="tree-toggle" onclick="toggleHierarchy(this,2,${i},${j})">
+            ${bdKeys.length > 0 ? '<button class="expand-btn">▶</button>' : '<span class="expand-spacer"></span>'}
+            <div class="mgr-cell">
+              <span style="font-weight:600">${escapeHtml(sa.name || saKey)}</span>
+              <span class="mgr-id">ID: ${escapeHtml(sa.id || '—')}</span>
+            </div>
+          </div>
+        </td>
+        <td class="num">${fmtNum(sa.hosts.size)}</td>
+        <td class="num">${fmtNum(sa.count)}</td>
+        <td class="num">${fmtNum(Math.round(sa.income))}</td>
+        <td class="num" style="font-weight:600">${fmtUSD(sa.usd)}</td>
+        <td class="num">${fmtUSD(sa.hosts.size>0 ? sa.usd/sa.hosts.size : 0)}</td>
+        <td class="pct">${fmtPct(saPct)}</td>
+      </tr>`;
+
+      // Bd (Admin) rows (level 3)
+      bdKeys.forEach((bdKey, k) => {
+        const bd = sa.bds[bdKey];
+        const bdPct = sa.usd > 0 ? bd.usd/sa.usd : 0;
+        const agKeys = Object.keys(bd.agencies).sort((a,b) => bd.agencies[b].usd - bd.agencies[a].usd);
+
+        html += `<tr data-level="3" data-mgr-idx="${i}" data-sa-idx="${j}" data-bd-idx="${k}" style="display:none;background:#fff">
+          <td><span class="level-badge level-3">Admin</span></td>
+          <td style="padding-left:56px">
+            <div class="tree-toggle" onclick="toggleHierarchy(this,3,${i},${j},${k})">
+              ${agKeys.length > 0 ? '<button class="expand-btn">▶</button>' : '<span class="expand-spacer"></span>'}
+              <div class="mgr-cell">
+                <span style="font-weight:600">${escapeHtml(bd.name || bdKey)}</span>
+                <span class="mgr-id">ID: ${escapeHtml(bd.id || '—')}</span>
+              </div>
+            </div>
+          </td>
+          <td class="num">${fmtNum(bd.hosts.size)}</td>
+          <td class="num">${fmtNum(bd.count)}</td>
+          <td class="num">${fmtNum(Math.round(bd.income))}</td>
+          <td class="num" style="font-weight:600">${fmtUSD(bd.usd)}</td>
+          <td class="num">${fmtUSD(bd.hosts.size>0 ? bd.usd/bd.hosts.size : 0)}</td>
+          <td class="pct">${fmtPct(bdPct)}</td>
+        </tr>`;
+
+        // Agency rows (level 4)
+        agKeys.forEach((agKey, l) => {
+          const ag = bd.agencies[agKey];
+          const agPct = bd.usd > 0 ? ag.usd/bd.usd : 0;
+
+          html += `<tr data-level="4" data-mgr-idx="${i}" data-sa-idx="${j}" data-bd-idx="${k}" style="display:none;background:var(--rfill)">
+            <td><span class="level-badge level-4">Agency</span></td>
+            <td style="padding-left:84px">
+              <div class="mgr-cell">
+                <span style="font-weight:500">${escapeHtml(ag.name || agKey)}</span>
+                <span class="mgr-id">ID: ${escapeHtml(ag.id || '—')}</span>
+              </div>
+            </td>
+            <td class="num">${fmtNum(ag.hosts.size)}</td>
+            <td class="num">${fmtNum(ag.count)}</td>
+            <td class="num">${fmtNum(Math.round(ag.income))}</td>
+            <td class="num">${fmtUSD(ag.usd)}</td>
+            <td class="num">${fmtUSD(ag.hosts.size>0 ? ag.usd/ag.hosts.size : 0)}</td>
+            <td class="pct">${fmtPct(agPct)}</td>
+          </tr>`;
+        });
+      });
+    });
+  });
+
+  tbody.innerHTML = html;
+}
+
+function toggleHierarchy(btn, level, mgrIdx, saIdx, bdIdx) {
+  const expandBtn = btn.querySelector('.expand-btn');
+  if(!expandBtn) return;
+  const expanded = expandBtn.classList.contains('expanded');
+
+  if(expanded) {
+    expandBtn.classList.remove('expanded');
+    expandBtn.textContent = '▶';
+  } else {
+    expandBtn.classList.add('expanded');
+    expandBtn.textContent = '▼';
+  }
+
+  const show = !expanded;
+  const tbody = document.getElementById('hierarchyBody');
+
+  if(level === 1) {
+    // Toggle level 2 rows for this manager
+    tbody.querySelectorAll(`tr[data-level="2"][data-mgr-idx="${mgrIdx}"]`).forEach(tr => {
+      tr.style.display = show ? 'table-row' : 'none';
+      // Reset children
+      tr.querySelectorAll('.expand-btn').forEach(b => { b.classList.remove('expanded'); b.textContent='▶'; });
+    });
+    // Hide all deeper children
+    tbody.querySelectorAll(`tr[data-level="3"][data-mgr-idx="${mgrIdx}"], tr[data-level="4"][data-mgr-idx="${mgrIdx}"]`).forEach(tr => {
+      tr.style.display = 'none';
+      tr.querySelectorAll('.expand-btn').forEach(b => { b.classList.remove('expanded'); b.textContent='▶'; });
+    });
+  } else if(level === 2) {
+    tbody.querySelectorAll(`tr[data-level="3"][data-mgr-idx="${mgrIdx}"][data-sa-idx="${saIdx}"]`).forEach(tr => {
+      tr.style.display = show ? 'table-row' : 'none';
+      tr.querySelectorAll('.expand-btn').forEach(b => { b.classList.remove('expanded'); b.textContent='▶'; });
+    });
+    tbody.querySelectorAll(`tr[data-level="4"][data-mgr-idx="${mgrIdx}"][data-sa-idx="${saIdx}"]`).forEach(tr => {
+      tr.style.display = 'none';
+    });
+  } else if(level === 3) {
+    tbody.querySelectorAll(`tr[data-level="4"][data-mgr-idx="${mgrIdx}"][data-sa-idx="${saIdx}"][data-bd-idx="${bdIdx}"]`).forEach(tr => {
+      tr.style.display = show ? 'table-row' : 'none';
+    });
+  }
+}
+
+function escapeHtml(s) {
+  if(!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+// ===== Charts =====
+function destroyCharts() {
+  Object.values(charts).forEach(c => { if(c) c.destroy(); });
+  charts = {};
+}
+
+function updateCharts(data, sortedMgrs, mgrStats, totalUSD) {
+  destroyCharts();
+  const colors = ['#007AFF','#34C759','#FF9500','#AF52DE','#5AC8FA','#FF2D55','#5856D6','#FFCC00','#00C7BE','#FF6482',
+    '#36C5F0','#7C9885','#B8D0FF','#FFB347','#9B59B6'];
+
+  const topMgrs = sortedMgrs.slice(0, 20);
+  charts.bar = new Chart(document.getElementById('chartBar').getContext('2d'), {
+    type:'bar',
+    data:{ labels:topMgrs.map(m=>m.length>10?m.substring(0,10)+'...':m),
+      datasets:[{ label:'美金', data:topMgrs.map(m=>Math.round(mgrStats[m].usd*100)/100),
+        backgroundColor:topMgrs.map((_,i)=>colors[i%colors.length]+'CC'), borderColor:topMgrs.map((_,i)=>colors[i%colors.length]), borderWidth:1, borderRadius:6 }] },
+    options:{ responsive:true, indexAxis:'y',
+      plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>fmtUSD(c.raw)}} },
+      scales:{ x:{grid:{color:'#F0F0F0'},ticks:{callback:v=>'$'+v.toLocaleString()}}, y:{grid:{display:false}} } }
+  });
+
+  const regionStats = {};
+  data.forEach(r => { if(!regionStats[r.region]) regionStats[r.region]=0; regionStats[r.region]+=r.usd; });
+  const sortedRegions = Object.entries(regionStats).sort((a,b)=>b[1]-a[1]);
+  const topRegions = sortedRegions.slice(0,15);
+  const otherUSD = sortedRegions.slice(15).reduce((s,[,v])=>s+v,0);
+  if(otherUSD>0) topRegions.push(['其他',otherUSD]);
+
+  charts.pie = new Chart(document.getElementById('chartPie').getContext('2d'), {
+    type:'doughnut',
+    data:{ labels:topRegions.map(([n])=>n),
+      datasets:[{ data:topRegions.map(([,v])=>Math.round(v*100)/100), backgroundColor:topRegions.map((_,i)=>colors[i%colors.length]), borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true,
+      plugins:{ legend:{position:'right',labels:{font:{size:11},boxWidth:12,padding:8}},
+        tooltip:{callbacks:{label:c=>`${c.label}: ${fmtUSD(c.raw)} (${fmtPct(c.raw/totalUSD)})`}} } }
+  });
+
+  charts.host = new Chart(document.getElementById('chartHost').getContext('2d'), {
+    type:'bar',
+    data:{ labels:topMgrs.map(m=>m.length>10?m.substring(0,10)+'...':m),
+      datasets:[{ label:'主播数', data:topMgrs.map(m=>mgrStats[m].hosts.size), backgroundColor:'#5AC8FA', borderRadius:6 }] },
+    options:{ responsive:true, indexAxis:'y',
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>fmtNum(c.raw)+' 位主播'}}},
+      scales:{ x:{grid:{color:'#F0F0F0'},ticks:{callback:v=>fmtNum(v)}}, y:{grid:{display:false}} } }
+  });
+}
+
+function updateTrendChart() {
+  const ctx = document.getElementById('chartTrend').getContext('2d');
+  if(charts.trend) charts.trend.destroy();
+  let labels, values, color;
+
+  if(currentTab === 'daily') {
+    const recent = allDates.slice(-30);
+    labels = recent.map(d=>fmtDate(d));
+    values = recent.map(d => Math.round((dailyUSDMap[d.getTime()]||0)*100)/100);
+    color = '#007AFF';
+  } else if(currentTab === 'weekly') {
+    labels = weeks;
+    values = weeks.map(w => Math.round(RAW_DATA.filter(r=>r.week===w).reduce((s,r)=>s+r.usd,0)*100)/100);
+    color = '#34C759';
+  } else {
+    labels = months;
+    values = months.map(m => Math.round(RAW_DATA.filter(r=>r.month===m).reduce((s,r)=>s+r.usd,0)*100)/100);
+    color = '#FF9500';
+  }
+
+  const growthRates = values.map((v,i) => i===0 ? null : (values[i-1]>0 ? ((v/values[i-1]-1)*100) : 0));
+
+  charts.trend = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'美金', data:values, borderColor:color, backgroundColor:color+'20', borderWidth:2, fill:true, tension:0.3, pointRadius:3, pointHoverRadius:6, yAxisID:'y' },
+      { label:'环比增长率(%)', data:growthRates, borderColor:'#FF9500', borderWidth:2, borderDash:[5,3], pointRadius:2, fill:false, yAxisID:'y1' }
+    ]},
+    options:{ responsive:true, interaction:{mode:'index',intersect:false},
+      plugins:{ legend:{labels:{font:{size:12}}}, tooltip:{callbacks:{label:c=>c.datasetIndex===0?fmtUSD(c.raw):(c.raw!==null?'环比 '+c.raw.toFixed(1)+'%':'')}} },
+      scales:{ x:{grid:{display:false},ticks:{maxRotation:45,font:{size:10}}},
+        y:{position:'left',grid:{color:'#F0F0F0'},ticks:{callback:v=>'$'+v.toLocaleString()}},
+        y1:{position:'right',grid:{display:false},ticks:{callback:v=>v+'%'}} } }
+  });
+}
+
+// ===== Section Switching =====
+function showSection(section) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const sDash = document.getElementById('sectionDashboard');
+  const sAna = document.getElementById('sectionAnalysis');
+  const sOv = document.getElementById('sectionOverview');
+  if(section === 'dashboard') {
+    document.getElementById('navDashboard').classList.add('active');
+    sDash.style.display = 'block'; sAna.style.display = 'none'; sOv.style.display = 'none';
+  } else if(section === 'analysis') {
+    document.getElementById('navAnalysis').classList.add('active');
+    sDash.style.display = 'none'; sAna.style.display = 'block'; sOv.style.display = 'none';
+    if(charts.weeklyTrend) charts.weeklyTrend.destroy();
+    renderWeeklyTrendChart();
+  } else {
+    document.getElementById('navOverview').classList.add('active');
+    sDash.style.display = 'none'; sAna.style.display = 'none'; sOv.style.display = 'block';
+    renderOverview();
+  }
+}
+
+function initAnalysis() {
+  const totalRecords = RAW_DATA.length;
+  const totalHosts = new Set(RAW_DATA.filter(r => r.hostId).map(r => r.hostId)).size;
+  const totalUSD = RAW_DATA.reduce((s,r) => s+r.usd, 0);
+  const dayCount = allDates.length;
+  const avgDailyUSD = totalUSD / dayCount;
+
+  // Summary
+  document.getElementById('analysisSummary').innerHTML = `
+    <div class="summary-card blue"><div class="label">总记录数</div><div class="value">${fmtNum(totalRecords)}</div></div>
+    <div class="summary-card green"><div class="label">独立主播数</div><div class="value">${fmtNum(totalHosts)}</div></div>
+    <div class="summary-card orange"><div class="label">总美金</div><div class="value">${fmtUSD(totalUSD)}</div></div>
+    <div class="summary-card purple"><div class="label">日均美金</div><div class="value">${fmtUSD(avgDailyUSD)}</div></div>
+    <div class="summary-card"><div class="label">管理团队数</div><div class="value">${managers.length}</div></div>
+    <div class="summary-card"><div class="label">覆盖区域</div><div class="value">${regions.length}</div></div>
+  `;
+
+  // Hierarchy overview
+  let totalSAs = 0, totalBds = 0, totalAGs = 0;
+  managers.forEach(m => {
+    if(hierarchyData[m]) {
+      totalSAs += Object.keys(hierarchyData[m].superadmins).length;
+      Object.values(hierarchyData[m].superadmins).forEach(sa => {
+        totalBds += Object.keys(sa.bds).length;
+        Object.values(sa.bds).forEach(bd => { totalAGs += Object.keys(bd.agencies).length; });
+      });
+    }
+  });
+
+  document.getElementById('hierarchySummary').innerHTML = `
+    <div class="summary-card blue"><div class="label">Manager 数</div><div class="value">${managers.length}</div></div>
+    <div class="summary-card purple"><div class="label">SuperAdmin 数</div><div class="value">${fmtNum(totalSAs)}</div></div>
+    <div class="summary-card orange"><div class="label">Admin(Bd) 数</div><div class="value">${fmtNum(totalBds)}</div></div>
+    <div class="summary-card teal"><div class="label">Agency 数</div><div class="value">${fmtNum(totalAGs)}</div></div>
+    <div class="summary-card green"><div class="label">Host 数</div><div class="value">${fmtNum(totalHosts)}</div></div>
+  `;
+
+  // Manager ranking with growth rates
+  const mgrAllStats = {};
+  RAW_DATA.forEach(r => {
+    if(!mgrAllStats[r.managerName]) mgrAllStats[r.managerName] = { id:r.managerId, hosts:new Set(), usd:0, income:0, count:0 };
+    if(r.hostId) mgrAllStats[r.managerName].hosts.add(r.hostId);
+    mgrAllStats[r.managerName].usd += r.usd;
+    mgrAllStats[r.managerName].income += r.income;
+    mgrAllStats[r.managerName].count++;
+  });
+
+  // Calculate daily/weekly/monthly growth for each manager
+  managers.forEach(m => {
+    const s = mgrAllStats[m];
+    const mgrDays = new Set(RAW_DATA.filter(r => r.managerName === m).map(r => r.date.getTime())).size;
+    s.dailyUSD = mgrDays > 0 ? s.usd / mgrDays : 0;
+
+    // Last vs previous day
+    if(dates.length >= 2) {
+      const lastDate = dates[dates.length-1];
+      const prevDate = dates[dates.length-2];
+      const lastKey = 'd_' + lastDate.getTime();
+      const prevKey = 'd_' + prevDate.getTime();
+      const lastUSD = (mgrPeriodUSD[m] && mgrPeriodUSD[m][lastKey]) || 0;
+      const prevUSD = (mgrPeriodUSD[m] && mgrPeriodUSD[m][prevKey]) || 0;
+      s.dayGrowth = prevUSD > 0 ? ((lastUSD/prevUSD - 1) * 100) : null;
+    }
+
+    // Last vs previous week
+    if(weeks.length >= 2) {
+      const lastW = weeks[weeks.length-1];
+      const prevW = weeks[weeks.length-2];
+      const lastKey = 'w_' + lastW;
+      const prevKey = 'w_' + prevW;
+      const lastUSD = (mgrPeriodUSD[m] && mgrPeriodUSD[m][lastKey]) || 0;
+      const prevUSD = (mgrPeriodUSD[m] && mgrPeriodUSD[m][prevKey]) || 0;
+      s.weekGrowth = prevUSD > 0 ? ((lastUSD/prevUSD - 1) * 100) : null;
+    }
+
+    // Last vs previous month
+    if(months.length >= 2) {
+      const lastM = months[months.length-1];
+      const prevM = months[months.length-2];
+      const lastKey = 'm_' + lastM;
+      const prevKey = 'm_' + prevM;
+      const lastUSD = (mgrPeriodUSD[m] && mgrPeriodUSD[m][lastKey]) || 0;
+      const prevUSD = (mgrPeriodUSD[m] && mgrPeriodUSD[m][prevKey]) || 0;
+      s.monthGrowth = prevUSD > 0 ? ((lastUSD/prevUSD - 1) * 100) : null;
+    }
+  });
+
+  const tbody = document.querySelector('#rankingTable tbody');
+  let html = '';
+  managers.forEach((m, i) => {
+    const s = mgrAllStats[m];
+    const pct = totalUSD > 0 ? (s.usd/totalUSD) : 0;
+    const colors3 = ['#007AFF','#34C759','#FF9500'];
+    const badgeColor = colors3[i%3];
+
+    function growthCell(val) {
+      if(val === null || val === undefined) return '<span class="growth-badge growth-flat">—</span>';
+      const cls = val > 0.5 ? 'growth-up' : (val < -0.5 ? 'growth-down' : 'growth-flat');
+      const arrow = val > 0.5 ? '↑' : (val < -0.5 ? '↓' : '→');
+      return `<span class="growth-badge ${cls}">${arrow} ${val>0?'+':''}${val.toFixed(1)}%</span>`;
+    }
+
+    html += `<tr>
+      <td><span class="rank-badge" style="background:${badgeColor};width:28px;height:28px;font-size:12px">${i+1}</span></td>
+      <td><div class="mgr-cell"><span style="font-weight:600">${escapeHtml(m)}</span></div></td>
+      <td style="font-size:12px;color:var(--gray)">${escapeHtml(s.id || '—')}</td>
+      <td class="num">${fmtNum(s.hosts.size)}</td>
+      <td class="num" style="font-weight:700">${fmtUSD(s.usd)}</td>
+      <td class="num">${fmtUSD(s.dailyUSD)}</td>
+      <td class="num">${growthCell(s.dayGrowth)}</td>
+      <td class="num">${growthCell(s.weekGrowth)}</td>
+      <td class="num">${growthCell(s.monthGrowth)}</td>
+      <td class="pct">${fmtPct(pct)}</td>
+    </tr>`;
+  });
+  tbody.innerHTML = html;
+
+  // Region distribution
+  const regionStats = {};
+  RAW_DATA.forEach(r => { if(!regionStats[r.region]) regionStats[r.region] = {usd:0,count:0}; regionStats[r.region].usd += r.usd; regionStats[r.region].count++; });
+  const sortedRegions = Object.entries(regionStats).sort((a,b) => b[1].usd - a[1].usd);
+  const topRegions = sortedRegions.slice(0, 20);
+  const otherCount = sortedRegions.slice(20).reduce((s,[,v]) => s+v.count, 0);
+  const otherUSD = sortedRegions.slice(20).reduce((s,[,v]) => s+v.usd, 0);
+
+  const rtbody = document.querySelector('#regionTable tbody');
+  let rhtml = '';
+  topRegions.forEach(([name, s], i) => {
+    rhtml += `<tr><td>${i+1}</td><td style="font-weight:600">${escapeHtml(name)}</td><td class="num">${fmtUSD(s.usd)}</td><td class="num">${fmtNum(s.count)}</td><td class="pct">${fmtPct(totalUSD>0?s.usd/totalUSD:0)}</td></tr>`;
+  });
+  if(otherUSD > 0) {
+    rhtml += `<tr style="background:var(--rfill)"><td>—</td><td style="color:var(--gray)">其他区域</td><td class="num">${fmtUSD(otherUSD)}</td><td class="num">${fmtNum(otherCount)}</td><td class="pct">${fmtPct(totalUSD>0?otherUSD/totalUSD:0)}</td></tr>`;
+  }
+  rtbody.innerHTML = rhtml;
+
+  // Generate insights
+  generateInsights(mgrAllStats, totalUSD, totalHosts, avgDailyUSD, totalSAs, totalBds, totalAGs);
+}
+
+function renderWeeklyTrendChart() {
+  const ctx = document.getElementById('chartWeeklyTrend').getContext('2d');
+  const labels = weeks;
+  const values = weeks.map(w => Math.round(RAW_DATA.filter(r=>r.week===w).reduce((s,r)=>s+r.usd,0)*100)/100);
+  charts.weeklyTrend = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[{ label:'周度美金', data:values, borderColor:'#007AFF', backgroundColor:'#007AFF20', borderWidth:2, fill:true, tension:0.3, pointRadius:4, pointHoverRadius:7 }] },
+    options:{ responsive:true, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtUSD(c.raw)}}},
+      scales:{ x:{grid:{display:false}}, y:{grid:{color:'#F0F0F0'},ticks:{callback:v=>'$'+v.toLocaleString()}} } }
+  });
+}
+
+function generateInsights(mgrStats, totalUSD, totalHosts, avgDaily, totalSAs, totalBds, totalAGs) {
+  const insights = [];
+  const actions = [];
+
+  // Top performers
+  const top3 = managers.slice(0, 3);
+  const top3USD = top3.reduce((s,m) => s + mgrStats[m].usd, 0);
+  insights.push({ type:'', title:`头部集中度：Top 3 团队贡献 ${fmtPct(top3USD/totalUSD)}`,
+    desc:`${top3.join('、')} 合计 ${fmtUSD(top3USD)}。${top3USD/totalUSD>0.5?'头部依赖度高，需注意风险分散。':'分布相对均衡。'}` });
+
+  // Growth leaders (by week growth)
+  const sortedByWeek = [...managers].filter(m => mgrStats[m].weekGrowth !== null).sort((a,b) => mgrStats[b].weekGrowth - mgrStats[a].weekGrowth);
+  const growthLeaders = sortedByWeek.slice(0, 3).filter(m => mgrStats[m].weekGrowth > 0);
+  if(growthLeaders.length > 0) {
+    insights.push({ type:'green', title:`周环比增长领跑：${growthLeaders.map(m=>m+' (+'+mgrStats[m].weekGrowth.toFixed(1)+'%)').join('、')}`,
+      desc:'这些团队本周表现突出，建议总结成功经验并推广。' });
+  }
+  const declining = sortedByWeek.slice(-3).filter(m => mgrStats[m].weekGrowth < 0);
+  if(declining.length > 0) {
+    insights.push({ type:'orange', title:`周环比下降需关注：${declining.map(m=>m+' ('+mgrStats[m].weekGrowth.toFixed(1)+'%)').join('、')}`,
+      desc:'这些团队本周收入下滑，建议深入了解原因并制定改善计划。' });
+  }
+
+  // Hierarchy insights
+  insights.push({ type:'purple', title:`组织层级：${managers.length} Manager → ${fmtNum(totalSAs)} SuperAdmin → ${fmtNum(totalBds)} Admin → ${fmtNum(totalAGs)} Agency → ${fmtNum(totalHosts)} Host`,
+    desc:`平均每个 Manager 管理 ${(totalSAs/managers.length).toFixed(1)} 个 SuperAdmin，每个 SuperAdmin 管理 ${(totalBds/totalSAs).toFixed(1)} 个 Admin。` });
+
+  // Bottom performers
+  const bottom3 = managers.slice(-3);
+  insights.push({ type:'orange', title:`尾部团队：${bottom3.join('、')} 合计仅 ${fmtUSD(bottom3.reduce((s,m)=>s+mgrStats[m].usd,0))}`,
+    desc:'建议评估运营状况，考虑资源再分配或专项帮扶。' });
+
+  // Region concentration
+  const regionStats = {};
+  RAW_DATA.forEach(r => { if(!regionStats[r.region]) regionStats[r.region]=0; regionStats[r.region]+=r.usd; });
+  const topRegion = Object.entries(regionStats).sort((a,b)=>b[1]-a[1])[0];
+  if(topRegion) {
+    insights.push({ type:'', title:`核心区域：${topRegion[0]} 贡献 ${fmtUSD(topRegion[1])}（${fmtPct(topRegion[1]/totalUSD)}）`,
+      desc:topRegion[1]/totalUSD>0.3?'区域集中度较高，建议拓展新区域降低风险。':'可继续深耕现有优势区域。' });
+  }
+
+  // Per-host efficiency
+  const effSorted = managers.map(m=>({name:m,eff:mgrStats[m].hosts.size>0?mgrStats[m].usd/mgrStats[m].hosts.size:0})).sort((a,b)=>b.eff-a.eff);
+  if(effSorted.length >= 2) {
+    insights.push({ type:'', title:`人效差异：${effSorted[0].name} 人均 ${fmtUSD(effSorted[0].eff)} vs ${effSorted[effSorted.length-1].name} 人均 ${fmtUSD(effSorted[effSorted.length-1].eff)}`,
+      desc:`差距约 ${(effSorted[0].eff/effSorted[effSorted.length-1].eff).toFixed(1)} 倍，高人效经验值得推广。` });
+  }
+
+  // Render
+  document.getElementById('insightsContainer').innerHTML = insights.map(ins=>`
+    <div class="insight-card ${ins.type}"><div class="title">${ins.title}</div><div class="desc">${ins.desc}</div></div>`).join('');
+
+  // Actions
+  actions.push(`<strong>头部经验复制</strong>：总结 ${top3[0]} 等头部团队运营方法，形成SOP并推广。`);
+  actions.push(`<strong>尾部帮扶</strong>：对 ${bottom3.join('、')} 进行一对一诊断，找出收入瓶颈。`);
+  if(growthLeaders.length>0) actions.push(`<strong>增长推广</strong>：分析 ${growthLeaders[0]} 的增长驱动因素，横向复制。`);
+  if(declining.length>0) actions.push(`<strong>下降干预</strong>：对 ${declining[0]} 等下降团队进行专项复盘。`);
+  actions.push(`<strong>层级管理优化</strong>：关注管理幅度过大的 Manager/SuperAdmin，合理分配管理资源。`);
+  actions.push(`<strong>区域拓展</strong>：${topRegion?'在保持 '+topRegion[0]+' 优势的同时，开拓增量区域。':'评估区域投入产出比。'}`);
+  actions.push(`<strong>人效提升</strong>：对标 ${effSorted[0]?.name||'头部'} 的人效标准，优化主播结构。`);
+  actions.push(`<strong>持续追踪</strong>：定期更新看板，跟踪日/周/月环比变化趋势。`);
+
+  document.getElementById('actionList').innerHTML = actions.map(a=>`<li>${a}</li>`).join('');
+}
+
+// ===== Time Range Helpers =====
+function getRangeForPreset(preset) {
+  if(allDates.length === 0) return null;
+  const maxD = allDates[allDates.length-1];
+  const minD = allDates[0];
+  if(preset === 'all') return { start:new Date(minD), end:new Date(maxD), label:'全部时间（'+fmtDate(minD)+' ~ '+fmtDate(maxD)+'）' };
+  if(preset === '7' || preset === '30') {
+    const days = parseInt(preset);
+    const start = new Date(maxD); start.setDate(start.getDate()-(days-1));
+    const s = start < minD ? new Date(minD) : start;
+    return { start:s, end:new Date(maxD), label:'最近 '+days+' 天（'+fmtDate(s)+' ~ '+fmtDate(maxD)+'）' };
+  }
+  if(preset === 'thisweek') {
+    const start = new Date(maxD); start.setDate(start.getDate()-(maxD.getDay()+6)%7);
+    const s = start < minD ? new Date(minD) : start;
+    return { start:s, end:new Date(maxD), label:'本周（'+fmtDate(s)+' ~ '+fmtDate(maxD)+'）' };
+  }
+  if(preset === 'thismonth') {
+    const start = new Date(maxD.getFullYear(), maxD.getMonth(), 1);
+    const s = start < minD ? new Date(minD) : start;
+    return { start:s, end:new Date(maxD), label:'本月（'+fmtDate(s)+' ~ '+fmtDate(maxD)+'）' };
+  }
+  return null;
+}
+
+function resolveRange(presetId, startId, endId) {
+  const preset = document.getElementById(presetId).value;
+  if(preset === 'custom') {
+    const s = document.getElementById(startId).value;
+    const e = document.getElementById(endId).value;
+    if(s && e) {
+      let start = new Date(s + 'T00:00:00'), end = new Date(e + 'T00:00:00');
+      if(start > end) { const t = start; start = end; end = t; }
+      return { start, end, label:fmtDate(start) + ' ~ ' + fmtDate(end) };
+    }
+  }
+  const r = getRangeForPreset(preset === 'custom' ? 'all' : preset);
+  if(r) {
+    document.getElementById(startId).value = fmtDate(r.start);
+    document.getElementById(endId).value = fmtDate(r.end);
+    return r;
+  }
+  return { start:new Date(allDates[0]), end:new Date(allDates[allDates.length-1]), label:'全部时间' };
+}
+
+// ===== Overview Section =====
+function onOverviewPresetChange() { renderOverview(); }
+function onOverviewDateChange() {
+  document.getElementById('ovPreset').value = 'custom';
+  renderOverview();
+}
+
+function initOverview() {
+  if(allDates.length === 0) return;
+  const minD = allDates[0], maxD = allDates[allDates.length-1];
+  ['ovStart','ovEnd'].forEach(id => {
+    const el = document.getElementById(id);
+    el.min = fmtDate(minD); el.max = fmtDate(maxD);
+  });
+  document.getElementById('ovStart').value = fmtDate(minD);
+  document.getElementById('ovEnd').value = fmtDate(maxD);
+  document.getElementById('ovPreset').value = 'all';
+}
+
+function destroyOvCharts() {
+  Object.values(ovCharts).forEach(c => { if(c) c.destroy(); });
+  ovCharts = {};
+}
+
+function renderOverview() {
+  if(RAW_DATA.length === 0 || allDates.length === 0) return;
+  destroyOvCharts();
+  const range = resolveRange('ovPreset','ovStart','ovEnd');
+  document.getElementById('ovRangeLabel').textContent = range.label;
+  document.getElementById('ovRankTitle').textContent = '🏆 管理团队排名 — ' + range.label;
+
+  const data = RAW_DATA.filter(r => r.date >= range.start && r.date <= range.end);
+  const days = Math.max(1, Math.round((range.end - range.start)/86400000) + 1);
+  const prevEnd = new Date(range.start); prevEnd.setDate(prevEnd.getDate()-1);
+  const prevStart = new Date(prevEnd); prevStart.setDate(prevStart.getDate()-(days-1));
+  const prevData = RAW_DATA.filter(r => r.date >= prevStart && r.date <= prevEnd);
+  const hasPrev = prevData.length > 0;
+  const gb = (cur, prev) => hasPrev ? growthBadge(cur, prev) : '';
+
+  if(data.length === 0) {
+    document.getElementById('ovSummary').innerHTML = '<div class="summary-card"><div class="label">提示</div><div class="value" style="font-size:15px;color:var(--gray)">所选时间范围内没有数据</div></div>';
+    document.querySelector('#ovRankTable tbody').innerHTML = '';
+    document.querySelector('#ovRegionTable tbody').innerHTML = '';
+    document.getElementById('ovInsights').innerHTML = '<div class="insight-card"><div class="desc">所选范围内没有数据，请调整时间范围。</div></div>';
+    return;
+  }
+
+  const totalUSD = data.reduce((s,r)=>s+r.usd,0);
+  const prevUSD = prevData.reduce((s,r)=>s+r.usd,0);
+  const hostsSet = new Set(data.map(r=>r.hostId).filter(Boolean));
+  const prevHostsSet = new Set(prevData.map(r=>r.hostId).filter(Boolean));
+  const recCount = data.length;
+  const activeMgrs = new Set(data.map(r=>r.managerName)).size;
+  const activeRegions = new Set(data.map(r=>r.region)).size;
+  const dataDays = new Set(data.map(r=>r.date.getTime())).size;
+  const avgDaily = dataDays>0 ? totalUSD/dataDays : 0;
+  const avgHost = hostsSet.size>0 ? totalUSD/hostsSet.size : 0;
+  const prevAvgHost = prevHostsSet.size>0 ? prevUSD/prevHostsSet.size : 0;
+
+  // Summary cards
+  document.getElementById('ovSummary').innerHTML = `
+    <div class="summary-card blue"><div class="label">总美金 ${gb(totalUSD, prevUSD)}</div><div class="value">${fmtUSD(totalUSD)}</div></div>
+    <div class="summary-card green"><div class="label">独立主播 ${gb(hostsSet.size, prevHostsSet.size)}</div><div class="value">${fmtNum(hostsSet.size)}</div></div>
+    <div class="summary-card orange"><div class="label">人均美金 ${gb(avgHost, prevAvgHost)}</div><div class="value">${fmtUSD(avgHost)}</div></div>
+    <div class="summary-card purple"><div class="label">日均美金</div><div class="value">${fmtUSD(avgDaily)}</div></div>
+    <div class="summary-card teal"><div class="label">活跃管理团队</div><div class="value">${fmtNum(activeMgrs)}</div></div>
+    <div class="summary-card"><div class="label">覆盖区域</div><div class="value">${fmtNum(activeRegions)}</div></div>
+    <div class="summary-card"><div class="label">记录数 / 有数据天数</div><div class="value" style="font-size:18px">${fmtNum(recCount)} / ${fmtNum(dataDays)}</div></div>
+    <div class="summary-card"><div class="label">统计范围</div><div class="value" style="font-size:14px">${escapeHtml(range.label)}</div></div>
+  `;
+
+  // Manager stats (current + previous period)
+  const mgrStats = {};
+  const prevMgrStats = {};
+  data.forEach(r => {
+    if(!mgrStats[r.managerName]) mgrStats[r.managerName] = { id:r.managerId, hosts:new Set(), usd:0, income:0, count:0 };
+    if(r.hostId) mgrStats[r.managerName].hosts.add(r.hostId);
+    mgrStats[r.managerName].usd += r.usd;
+    mgrStats[r.managerName].income += r.income;
+    mgrStats[r.managerName].count++;
+  });
+  prevData.forEach(r => {
+    if(!prevMgrStats[r.managerName]) prevMgrStats[r.managerName] = 0;
+    prevMgrStats[r.managerName] += r.usd;
+  });
+  const sortedMgrs = Object.keys(mgrStats).sort((a,b) => mgrStats[b].usd - mgrStats[a].usd);
+  const maxUSD = sortedMgrs.length ? mgrStats[sortedMgrs[0]].usd : 1;
+  const colors = ['#007AFF','#34C759','#FF9500','#AF52DE','#5AC8FA','#FF2D55','#5856D6','#FFCC00','#00C7BE','#FF6482'];
+
+  // Ranking table
+  let html = '';
+  sortedMgrs.forEach((m, i) => {
+    const s = mgrStats[m];
+    const pct = totalUSD>0 ? s.usd/totalUSD : 0;
+    const barW = maxUSD>0 ? s.usd/maxUSD*100 : 0;
+    const color = colors[i%colors.length];
+    html += `<tr>
+      <td><span class="rank-badge" style="background:${color}">${i+1}</span></td>
+      <td><div class="mgr-cell"><span style="font-weight:600">${escapeHtml(m)}</span><span class="mgr-id">ID: ${escapeHtml(s.id || '—')}</span></div></td>
+      <td class="num">${fmtNum(s.hosts.size)}</td>
+      <td class="num" style="font-weight:700;color:${color}">${fmtUSD(s.usd)}</td>
+      <td class="num">${fmtUSD(s.hosts.size>0 ? s.usd/s.hosts.size : 0)}</td>
+      <td class="num">${hasPrev ? growthBadge(s.usd, prevMgrStats[m] || 0) : '<span class="growth-badge growth-flat">—</span>'}</td>
+      <td class="pct">${fmtPct(pct)}</td>
+      <td class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:${barW}%;background:${color}"></div></div></td>
+    </tr>`;
+  });
+  html += `<tr class="total-row">
+    <td></td><td>合计</td>
+    <td class="num">${fmtNum(hostsSet.size)}</td>
+    <td class="num">${fmtUSD(totalUSD)}</td>
+    <td class="num">${fmtUSD(avgHost)}</td>
+    <td class="num">${gb(totalUSD, prevUSD)}</td>
+    <td class="pct">100%</td><td></td>
+  </tr>`;
+  document.querySelector('#ovRankTable tbody').innerHTML = html;
+
+  // Region stats
+  const regionStats = {};
+  data.forEach(r => { if(!regionStats[r.region]) regionStats[r.region] = {usd:0,count:0}; regionStats[r.region].usd += r.usd; regionStats[r.region].count++; });
+  const sortedRegions = Object.entries(regionStats).sort((a,b)=>b[1].usd-a[1].usd);
+  const topRegions = sortedRegions.slice(0,15);
+  const otherR = sortedRegions.slice(15);
+  let rhtml = '';
+  topRegions.forEach(([name,s],i) => {
+    rhtml += `<tr><td>${i+1}</td><td style="font-weight:600">${escapeHtml(name)}</td><td class="num">${fmtUSD(s.usd)}</td><td class="num">${fmtNum(s.count)}</td><td class="pct">${fmtPct(totalUSD>0?s.usd/totalUSD:0)}</td></tr>`;
+  });
+  if(otherR.length) {
+    const oUSD = otherR.reduce((s,[,v])=>s+v.usd,0);
+    const oCnt = otherR.reduce((s,[,v])=>s+v.count,0);
+    rhtml += `<tr style="background:var(--rfill)"><td>—</td><td style="color:var(--gray)">其他区域 (${otherR.length}个)</td><td class="num">${fmtUSD(oUSD)}</td><td class="num">${fmtNum(oCnt)}</td><td class="pct">${fmtPct(totalUSD>0?oUSD/totalUSD:0)}</td></tr>`;
+  }
+  document.querySelector('#ovRegionTable tbody').innerHTML = rhtml;
+
+  // Charts
+  const rangeDates = allDates.filter(d => d >= range.start && d <= range.end);
+  const tLabels = rangeDates.map(d=>fmtDate(d));
+  const tUSD = rangeDates.map(d => Math.round((dailyUSDMap[d.getTime()]||0)*100)/100);
+  const tHosts = rangeDates.map(d => dailyHostMap[d.getTime()] ? dailyHostMap[d.getTime()].size : 0);
+  const ptRadius = rangeDates.length > 60 ? 0 : 3;
+
+  ovCharts.trend = new Chart(document.getElementById('ovTrend').getContext('2d'), {
+    type:'line',
+    data:{ labels:tLabels, datasets:[{ label:'日度美金', data:tUSD, borderColor:'#007AFF', backgroundColor:'#007AFF20', borderWidth:2, fill:true, tension:0.3, pointRadius:ptRadius, pointHoverRadius:6 }]},
+    options:{ responsive:true, plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>fmtUSD(c.raw)}}},
+      scales:{ x:{grid:{display:false},ticks:{maxRotation:45,font:{size:10}}}, y:{grid:{color:'#F0F0F0'},ticks:{callback:v=>'$'+v.toLocaleString()}} } }
+  });
+
+  const topMgrs15 = sortedMgrs.slice(0,15);
+  ovCharts.bar = new Chart(document.getElementById('ovBar').getContext('2d'), {
+    type:'bar',
+    data:{ labels:topMgrs15.map(m=>m.length>10?m.substring(0,10)+'...':m),
+      datasets:[{ label:'美金', data:topMgrs15.map(m=>Math.round(mgrStats[m].usd*100)/100),
+        backgroundColor:topMgrs15.map((_,i)=>colors[i%colors.length]+'CC'), borderColor:topMgrs15.map((_,i)=>colors[i%colors.length]), borderWidth:1, borderRadius:6 }] },
+    options:{ responsive:true, indexAxis:'y',
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>fmtUSD(c.raw)}}},
+      scales:{ x:{grid:{color:'#F0F0F0'},ticks:{callback:v=>'$'+v.toLocaleString()}}, y:{grid:{display:false}} } }
+  });
+
+  const pieRegions = sortedRegions.slice(0,10).map(([n,v]) => [n, v.usd]);
+  const otherPieUSD = sortedRegions.slice(10).reduce((s,[,v])=>s+v.usd,0);
+  if(otherPieUSD > 0) pieRegions.push(['其他', otherPieUSD]);
+  ovCharts.pie = new Chart(document.getElementById('ovPie').getContext('2d'), {
+    type:'doughnut',
+    data:{ labels:pieRegions.map(([n])=>n),
+      datasets:[{ data:pieRegions.map(([,v])=>Math.round(v*100)/100), backgroundColor:pieRegions.map((_,i)=>colors[i%colors.length]), borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true,
+      plugins:{ legend:{position:'right',labels:{font:{size:11},boxWidth:12,padding:8}},
+        tooltip:{callbacks:{label:c=>`${c.label}: ${fmtUSD(c.raw)} (${fmtPct(totalUSD>0?c.raw/totalUSD:0)})`}} } }
+  });
+
+  ovCharts.hosts = new Chart(document.getElementById('ovHostsTrend').getContext('2d'), {
+    type:'line',
+    data:{ labels:tLabels, datasets:[{ label:'活跃主播数', data:tHosts, borderColor:'#34C759', backgroundColor:'#34C75920', borderWidth:2, fill:true, tension:0.3, pointRadius:ptRadius, pointHoverRadius:6 }]},
+    options:{ responsive:true, plugins:{legend:{display:false}},
+      scales:{ x:{grid:{display:false},ticks:{maxRotation:45,font:{size:10}}}, y:{grid:{color:'#F0F0F0'},ticks:{callback:v=>fmtNum(v)}} } }
+  });
+
+  // Insights
+  const insights = [];
+  const rate = hasPrev && prevUSD > 0 ? (totalUSD/prevUSD - 1)*100 : null;
+  insights.push({ type: hasPrev && rate !== null && rate < -5 ? 'orange' : '',
+    title:`期间总美金 ${fmtUSD(totalUSD)}，日均 ${fmtUSD(avgDaily)}`,
+    desc: hasPrev ? `对比上期（${fmtDate(prevStart)} ~ ${fmtDate(prevEnd)}）的 ${fmtUSD(prevUSD)}：${rate===null?'上期无收入，本期为新增':(rate>=0?'增长 ':'下降 ')+Math.abs(rate).toFixed(1)+'%'}` : '数据起点，暂无上期可比。' });
+
+  const top3 = sortedMgrs.slice(0,3);
+  const top3USD = top3.reduce((s,m)=>s+mgrStats[m].usd,0);
+  if(top3.length) insights.push({ type:'', title:`头部集中度：Top ${top3.length} 团队贡献 ${fmtPct(totalUSD>0?top3USD/totalUSD:0)}`,
+    desc:`${top3.join('、')} 合计 ${fmtUSD(top3USD)}。${top3USD/totalUSD>0.5?'头部依赖度较高，注意风险分散。':'收入分布相对均衡。'}` });
+
+  if(hasPrev) {
+    const growthList = sortedMgrs.filter(m => (prevMgrStats[m]||0) > 0).map(m => ({m, g:(mgrStats[m].usd/prevMgrStats[m]-1)*100})).sort((a,b)=>b.g-a.g);
+    const up = growthList.filter(x=>x.g>0.5).slice(0,3);
+    const down = growthList.filter(x=>x.g<-0.5).slice(-3).reverse();
+    if(up.length) insights.push({type:'green', title:`增长领跑（对比上期）：${up.map(x=>x.m+' (+'+x.g.toFixed(1)+'%)').join('、')}`, desc:'建议总结这些团队的增长经验并横向推广。'});
+    if(down.length) insights.push({type:'orange', title:`收入下滑需关注：${down.map(x=>x.m+' ('+x.g.toFixed(1)+'%)').join('、')}`, desc:'建议逐个诊断下滑原因（主播流失 / 区域变化 / 活跃度下降）。'});
+    const newMgrs = sortedMgrs.filter(m => !((prevMgrStats[m]||0) > 0));
+    if(newMgrs.length) insights.push({type:'purple', title:`本期新增团队：${newMgrs.slice(0,5).join('、')}${newMgrs.length>5?' 等 '+newMgrs.length+' 个':''}`, desc:'这些团队在本期开始产生收入，建议关注起量节奏。'});
+  }
+
+  if(sortedRegions.length) {
+    const tr0 = sortedRegions[0];
+    insights.push({ type:'', title:`核心区域：${tr0[0]} 贡献 ${fmtUSD(tr0[1].usd)}（${fmtPct(totalUSD>0?tr0[1].usd/totalUSD:0)}）`,
+      desc: tr0[1].usd/totalUSD>0.3 ? '区域集中度较高，可考虑拓展新区域。' : '区域分布较分散，可继续深耕头部区域。' });
+  }
+
+  const eff = sortedMgrs.map(m=>({m, e:mgrStats[m].hosts.size>0?mgrStats[m].usd/mgrStats[m].hosts.size:0})).sort((a,b)=>b.e-a.e);
+  if(eff.length >= 2 && eff[eff.length-1].e > 0) {
+    insights.push({ type:'', title:`人效差异：${eff[0].m} 人均 ${fmtUSD(eff[0].e)} vs ${eff[eff.length-1].m} 人均 ${fmtUSD(eff[eff.length-1].e)}`,
+      desc:`差距约 ${(eff[0].e/eff[eff.length-1].e).toFixed(1)} 倍，高人效团队的运营方法值得复制。` });
+  }
+
+  document.getElementById('ovInsights').innerHTML = insights.map(ins=>`
+    <div class="insight-card ${ins.type}"><div class="title">${ins.title}</div><div class="desc">${ins.desc}</div></div>`).join('');
+}
+
+// ===== Hierarchy Time Filter =====
+function initHierarchyFilter() {
+  if(allDates.length === 0) return;
+  const minD = allDates[0], maxD = allDates[allDates.length-1];
+  ['hierStart','hierEnd'].forEach(id => {
+    const el = document.getElementById(id);
+    el.min = fmtDate(minD); el.max = fmtDate(maxD);
+  });
+  document.getElementById('hierPreset').value = 'all';
+  applyHierarchyFilter();
+}
+
+function onHierarchyPresetChange() { applyHierarchyFilter(); }
+function onHierarchyDateChange() {
+  document.getElementById('hierPreset').value = 'custom';
+  applyHierarchyFilter();
+}
+
+function applyHierarchyFilter() {
+  if(RAW_DATA.length === 0) return;
+  const preset = document.getElementById('hierPreset').value;
+  const range = resolveRange('hierPreset','hierStart','hierEnd');
+  const isAll = preset === 'all';
+  const data = isAll ? RAW_DATA : RAW_DATA.filter(r => r.date >= range.start && r.date <= range.end);
+  hierTree = isAll ? hierarchyData : buildHierarchyTree(data);
+  document.getElementById('hierFilterLabel').textContent = range.label;
+
+  const tUSD = data.reduce((s,r)=>s+r.usd,0);
+  const tHosts = new Set(data.map(r=>r.hostId).filter(Boolean)).size;
+  const tMgrs = new Set(data.map(r=>r.managerName)).size;
+  document.getElementById('hierSummary').innerHTML =
+    `范围内：<strong>${fmtUSD(tUSD)}</strong> 美金 · <strong>${fmtNum(tHosts)}</strong> 位主播 · <strong>${fmtNum(tMgrs)}</strong> 个团队 · <strong>${fmtNum(data.length)}</strong> 条记录`;
+  renderHierarchy();
+}
+
+// ===== Reset =====
+function resetApp() {
+  if(!confirm('确定要重新上传文件吗？')) return;
+  destroyCharts();
+  destroyOvCharts();
+  RAW_DATA = []; managers = []; dates = []; weeks = []; months = []; regions = [];
+  charts = {}; mgrPeriodUSD = {}; hierarchyData = null; hierTree = null;
+  dailyUSDMap = {}; dailyHostMap = {};
+  document.getElementById('uploadScreen').style.display = 'flex';
+  document.getElementById('dashboardScreen').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  uploadInfo.textContent = '';
+}
+
+console.log('Safa Dashboard v4 Ready (Login Protected)');
+</script>
+</body>
+</html>
